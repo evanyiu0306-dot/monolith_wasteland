@@ -1,0 +1,1667 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>WASTELAND MONOLITH - 暗黑粗獷巨構</title>
+    <style>
+        :root {
+            --ui-text: rgba(232, 238, 240, 0.94);
+            --ui-muted: rgba(204, 214, 218, 0.78);
+            --ui-bg: rgba(8, 12, 16, 0.72);
+            --ui-border: rgba(200, 214, 220, 0.24);
+            --accent: #7ec8d8;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+        body, html { width: 100vw; height: 100dvh; background: #05080b; overflow: hidden; font-family: "SF Mono", "Courier New", ui-monospace, monospace; }
+
+        canvas { display: block; width: 100vw; height: 100dvh; position: absolute; inset: 0; z-index: 1; }
+
+        #ui-layer {
+            position: absolute; inset: 0; z-index: 10; pointer-events: none;
+            display: flex; flex-direction: column; justify-content: space-between;
+            padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+            transition: opacity 0.3s;
+        }
+        #ui-layer.hidden { opacity: 0; }
+
+        .hud-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; color: var(--ui-text); }
+        .hud-info {
+            line-height: 1.5; padding: 8px 12px; border-radius: 12px;
+            background: rgba(6, 10, 14, 0.62); border: 1px solid rgba(200, 214, 220, 0.16);
+            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            text-shadow: 0 1px 6px rgba(0,0,0,0.95);
+        }
+        .title { font-size: 12.5px; letter-spacing: 3px; font-weight: 700; }
+        .sub { font-size: 11px; color: var(--ui-muted); letter-spacing: 0.8px; }
+        #ui-status { font-size: 11px; color: #d8b578; letter-spacing: 1px; margin-top: 2px; }
+
+        .hud-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; pointer-events: auto; }
+        .hud-btn {
+            padding: 7px 11px; border-radius: 999px; border: 1px solid var(--ui-border);
+            background: var(--ui-bg); color: var(--ui-text); font-size: 11px; font-family: inherit;
+            letter-spacing: 0.8px; cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            transition: transform 0.1s, background 0.2s, border-color 0.2s, color 0.2s;
+        }
+        .hud-btn:active { transform: scale(0.92); background: rgba(190, 202, 208, 0.2); }
+        .hud-btn.active {
+            border-color: var(--accent); color: #d8f4fa;
+            background: rgba(24, 58, 72, 0.72);
+            box-shadow: 0 0 14px rgba(126, 200, 216, 0.25);
+        }
+
+        #photo-restore {
+            position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right));
+            z-index: 30; display: none; pointer-events: auto;
+        }
+
+        .crosshair {
+            position: absolute; top: 50%; left: 50%; width: 4px; height: 4px;
+            border-radius: 50%; background: rgba(225, 234, 236, 0.52);
+            transform: translate(-50%, -50%); pointer-events: none;
+            box-shadow: 0 0 6px rgba(0,0,0,0.95);
+        }
+
+        #touch-zones { position: absolute; inset: 0; display: flex; z-index: 5; pointer-events: auto; }
+        #zone-move { flex: 1; height: 100%; }
+        #zone-look { flex: 1; height: 100%; }
+
+        .joystick {
+            position: absolute; width: 104px; height: 104px; border-radius: 50%;
+            border: 1px solid rgba(205, 218, 222, 0.34); background: rgba(6, 10, 14, 0.42);
+            transform: translate(-50%, -50%); display: none; pointer-events: none; z-index: 12;
+        }
+        .joystick-knob {
+            position: absolute; top: 50%; left: 50%; width: 42px; height: 42px; border-radius: 50%;
+            background: rgba(215, 224, 228, 0.52); transform: translate(-50%, -50%);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.7);
+        }
+
+        .action-pad {
+            position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom));
+            z-index: 15; display: none; align-items: flex-end; gap: 10px; pointer-events: none;
+        }
+        .round-btn {
+            width: 66px; height: 66px; border-radius: 50%; pointer-events: auto;
+            border: 1px solid var(--ui-border); background: var(--ui-bg); color: var(--ui-text);
+            font-size: 12.5px; letter-spacing: 1px; font-family: inherit;
+            display: flex; align-items: center; justify-content: center;
+            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            transition: transform 0.08s, background 0.15s;
+        }
+        .round-btn:active, .round-btn.pressed { transform: scale(0.91); background: rgba(126, 200, 216, 0.28); border-color: var(--accent); }
+        #fly-controls { display: none; align-items: flex-end; gap: 10px; }
+        .fly-col { display: flex; flex-direction: column; gap: 10px; }
+        #btn-boost { width: 58px; height: 58px; font-size: 11.5px; }
+        #btn-up, #btn-down { width: 62px; height: 62px; }
+
+        body.flying #btn-jump { display: none; }
+        body.flying #fly-controls { display: flex; }
+
+        @media (pointer: coarse) { .action-pad { display: flex; } }
+        @media (hover: hover) and (pointer: fine) { #touch-zones { display: none; } }
+
+        #start-screen {
+            position: absolute; inset: 0; z-index: 100;
+            background: linear-gradient(180deg, #05080b 0%, #0d1318 52%, #0b0f0a 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            color: #d8dee0; text-align: center; padding: 24px;
+        }
+        #start-screen h1 { font-size: 29px; font-weight: 300; letter-spacing: 10px; margin-bottom: 12px; text-shadow: 0 4px 28px rgba(0,0,0,0.9); }
+        #start-screen p { font-size: 12px; color: rgba(216,222,224,0.72); letter-spacing: 1.8px; line-height: 1.95; max-width: 500px; margin-bottom: 34px; }
+        #btn-start {
+            padding: 14px 42px; background: rgba(216,222,224,0.06); border: 1px solid rgba(216,222,224,0.46);
+            color: #d8dee0; font-family: inherit; font-size: 13px; letter-spacing: 5px;
+            cursor: pointer; transition: 0.25s;
+        }
+        #btn-start:hover { background: #d8dee0; color: #090d10; }
+        #btn-start:active { transform: scale(0.95); }
+        .controls-hint { margin-top: 26px; font-size: 11px; color: rgba(216,222,224,0.52); line-height: 2; }
+    </style>
+</head>
+<body>
+    <canvas id="glcanvas"></canvas>
+
+    <div id="ui-layer">
+        <div class="hud-top">
+            <div class="hud-info">
+                <div class="title">WASTELAND MONOLITH</div>
+                <div class="sub" id="ui-coords">ALT: 0m · 曠野全景</div>
+                <div id="ui-status">[ 廢土步行 ]</div>
+            </div>
+            <div class="hud-actions">
+                <button class="hud-btn" id="btn-fly">飛行: 關</button>
+                <button class="hud-btn" id="btn-warp">機位: 曠野全景</button>
+                <button class="hud-btn" id="btn-photo">隱藏介面</button>
+                <button class="hud-btn" id="btn-mute">音效: 開</button>
+            </div>
+        </div>
+        <div class="crosshair"></div>
+    </div>
+
+    <button class="hud-btn" id="photo-restore">顯示介面</button>
+
+    <div id="touch-zones">
+        <div id="zone-move"></div>
+        <div id="zone-look"></div>
+    </div>
+    <div id="joy-move" class="joystick"><div id="knob-move" class="joystick-knob"></div></div>
+
+    <div class="action-pad">
+        <button class="round-btn" id="btn-jump">跳 / 爬</button>
+        <div id="fly-controls">
+            <button class="round-btn" id="btn-boost">加速</button>
+            <div class="fly-col">
+                <button class="round-btn" id="btn-up">上升</button>
+                <button class="round-btn" id="btn-down">下降</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="start-screen">
+        <h1>暗黑巨構</h1>
+        <p>橫貫地平線的環抱式混凝土要塞，後方是直插千米風暴雲層的超巨型迷宮城林與五層交錯高架。<br>可自由步行攀爬，亦可開啟飛行模式潛入深淵峽谷。</p>
+        <button id="btn-start">踏入廢土</button>
+        <div class="controls-hint">
+            [電腦] WASD 移動 · Shift 衝刺 · Space 跳/爬 · F 飛行模式（E/Space 升 · C/Q/Ctrl 降）· V 切換機位<br>
+            [手機] 左拖曳移動 · 右拖曳環顧 · 右上「飛行」切換 · 右下控制跳躍 / 爬牆 / 升降加速
+        </div>
+    </div>
+
+<script>
+const canvas = document.getElementById('glcanvas');
+const gl = canvas.getContext('webgl', { antialias: false, powerPreference: 'high-performance' });
+if (!gl) { alert('您的瀏覽器不支援 WebGL，請更換瀏覽器。'); }
+
+/* ==========================================================================
+   GLSL Shaders：環抱要塞 + 超高密度複雜迷宮城林（470m–1600m）+ 深淵光影
+   ========================================================================== */
+const vsSource = `
+    attribute vec4 aVertexPosition;
+    void main() { gl_Position = aVertexPosition; }
+`;
+
+const fsSource = `
+    precision highp float;
+
+    uniform vec2 u_resolution;
+    uniform float u_time;
+    uniform vec3 u_camPos;
+    uniform vec3 u_camDir;
+    uniform vec3 u_camRight;
+    uniform vec3 u_camUp;
+
+    #define MAX_STEPS 144
+    #define MAX_DIST 4200.0
+    #define SURF_DIST 0.05
+    #define CITY_GRID 190.0
+    #define CITY_ORIGIN_Z -450.0
+
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+
+    float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+                   mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+    }
+
+    float fbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 3; i++) {
+            v += a * noise(p);
+            p *= 2.07;
+            a *= 0.5;
+        }
+        return v;
+    }
+
+    mat2 rot(float a) {
+        float s = sin(a), c = cos(a);
+        return mat2(c, -s, s, c);
+    }
+
+    float sdBox(vec3 p, vec3 b) {
+        vec3 q = abs(p) - b;
+        return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+
+    float sdCapsule(vec3 p, vec3 a, vec3 b, float r) {
+        vec3 pa = p - a, ba = b - a;
+        float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+        return length(pa - ba * h) - r;
+    }
+
+    // 曠野地形高度（與 JS 100% 同步）
+    float getGroundY(vec2 xz) {
+        float slope = 1.0 - smoothstep(-320.0, 160.0, xz.y);
+        float hills = sin(xz.x * 0.0085) * 2.1 + cos(xz.y * 0.0115) * 1.5 + sin((xz.x - xz.y) * 0.0045) * 2.4;
+        float ridge = abs(xz.x) * 0.032 * smoothstep(220.0, 920.0, abs(xz.x));
+        float valley = smoothstep(70.0, 260.0, abs(xz.x));
+        return hills * (0.42 + 0.58 * valley) + slope * 8.0 + ridge;
+    }
+
+    float horseLeadX() {
+        return mod(u_time * 8.5 + 145.0, 420.0) - 210.0;
+    }
+
+    float sdHorseRider(vec3 p, vec3 center, float phase) {
+        vec3 lp = p - center;
+        float dB = sdBox(lp - vec3(0.0, 1.9, 0.0), vec3(3.0, 2.7, 1.4));
+        if (dB > 1.5) return dB;
+        float bob = abs(sin(phase)) * 0.22;
+        vec3 b = lp - vec3(0.0, bob, 0.0);
+        float body = sdCapsule(b, vec3(-1.0, 1.6, 0.0), vec3(0.9, 1.7, 0.0), 0.42);
+        float neck = sdCapsule(b, vec3(0.85, 1.8, 0.0), vec3(1.5, 2.65, 0.0), 0.25);
+        float head = sdCapsule(b, vec3(1.5, 2.65, 0.0), vec3(2.05, 2.35, 0.0), 0.19);
+        float tail = sdCapsule(b, vec3(-1.0, 1.6, 0.0), vec3(-1.85, 0.95, 0.0), 0.13);
+        float s1 = sin(phase) * 0.65, s2 = sin(phase + 2.2) * 0.65;
+        float s3 = sin(phase + 0.6) * 0.65, s4 = sin(phase + 2.8) * 0.65;
+        float fl = sdCapsule(b, vec3(0.7, 1.4, 0.2), vec3(0.7 + s1, 0.08, 0.2), 0.11);
+        float fr = sdCapsule(b, vec3(0.7, 1.4, -0.2), vec3(0.7 + s2, 0.08, -0.2), 0.11);
+        float bl = sdCapsule(b, vec3(-0.9, 1.4, 0.2), vec3(-0.9 + s3, 0.08, 0.2), 0.12);
+        float br = sdCapsule(b, vec3(-0.9, 1.4, -0.2), vec3(-0.9 + s4, 0.08, -0.2), 0.12);
+        float torso = sdCapsule(b, vec3(-0.05, 2.1, 0.0), vec3(0.2, 3.15, 0.0), 0.25);
+        float rHead = length(b - vec3(0.25, 3.55, 0.0)) - 0.22;
+        return min(min(min(body, neck), min(head, tail)), min(min(min(fl, fr), min(bl, br)), min(torso, rHead)));
+    }
+
+    // ------------------------------------------------------------------
+    // 前景環抱式主巨構群
+    // ------------------------------------------------------------------
+    float mapConcreteHero(vec3 p) {
+        float d = sdBox(p - vec3(-166.0, 198.0, -340.0), vec3(72.0, 198.0, 72.0));
+        d = min(d, sdBox(p - vec3(-178.0, 422.0, -354.0), vec3(46.0, 28.0, 46.0)));
+        d = min(d, sdBox(p - vec3(-112.0, 128.0, -268.0), vec3(26.0, 128.0, 42.0)));
+
+        d = min(d, sdBox(p - vec3(166.0, 206.0, -340.0), vec3(72.0, 206.0, 72.0)));
+        d = min(d, sdBox(p - vec3(182.0, 440.0, -354.0), vec3(44.0, 30.0, 46.0)));
+        d = min(d, sdBox(p - vec3(112.0, 138.0, -268.0), vec3(26.0, 138.0, 42.0)));
+
+        float dWall = sdBox(p - vec3(0.0, 195.0, -408.0), vec3(310.0, 195.0, 36.0));
+        vec2 ep = (p.xy - vec2(0.0, 138.0)) / vec2(72.0, 108.0);
+        float dOc = (length(ep) - 1.0) * 72.0;
+        d = min(d, max(dWall, -dOc));
+
+        d = min(d, sdBox(p - vec3(0.0,  68.0, -278.0), vec3(106.0, 5.5, 16.0)));
+        d = min(d, sdBox(p - vec3(0.0, 128.0, -320.0), vec3(116.0, 5.0, 13.0)));
+        d = min(d, sdBox(p - vec3(0.0, 198.0, -292.0), vec3(114.0, 5.5, 14.0)));
+        d = min(d, sdBox(p - vec3(0.0, 268.0, -310.0), vec3(134.0, 8.0, 24.0)));
+        d = min(d, sdBox(p - vec3(0.0, 336.0, -342.0), vec3(146.0, 10.0, 26.0)));
+        d = min(d, sdBox(p - vec3(-46.0, 128.0, -338.0), vec3(7.0, 4.2, 72.0)));
+        d = min(d, sdBox(p - vec3( 46.0, 198.0, -338.0), vec3(7.0, 4.2, 72.0)));
+        d = min(d, sdBox(p - vec3( -4.0,  68.0, -348.0), vec3(8.5, 4.5, 86.0)));
+
+        d = min(d, sdCapsule(p, vec3(-88.0,  92.0, -262.0), vec3( 88.0, 128.0, -314.0), 3.4));
+        d = min(d, sdCapsule(p, vec3( 88.0,  92.0, -262.0), vec3(-88.0, 196.0, -288.0), 3.4));
+        d = min(d, sdCapsule(p, vec3(-88.0, 184.0, -308.0), vec3( 88.0, 264.0, -308.0), 3.2));
+        d = min(d, sdCapsule(p, vec3( 88.0, 184.0, -308.0), vec3(-88.0, 264.0, -308.0), 3.2));
+
+        if (p.x < -160.0) {
+            float dFL = sdBox(p - vec3(-354.0, 138.0, -294.0), vec3(118.0, 138.0, 62.0));
+            dFL = min(dFL, sdBox(p - vec3(-382.0, 212.0, -330.0), vec3(64.0, 212.0, 56.0)));
+            dFL = min(dFL, sdBox(p - vec3(-352.0, 208.0, -222.0), vec3(88.0, 9.5, 36.0)));
+            dFL = min(dFL, sdBox(p - vec3(-570.0, 162.0, -238.0), vec3(118.0, 162.0, 66.0)));
+            dFL = min(dFL, sdBox(p - vec3(-596.0, 240.0, -266.0), vec3(68.0, 240.0, 62.0)));
+            dFL = min(dFL, sdBox(p - vec3(-890.0, 152.0, -200.0), vec3(218.0, 152.0, 76.0)));
+            dFL = min(dFL, sdBox(p - vec3(-920.0, 255.0, -225.0), vec3(82.0, 255.0, 68.0)));
+            dFL = min(dFL, sdBox(p - vec3(-1380.0, 128.0, -170.0), vec3(310.0, 128.0, 76.0)));
+            dFL = min(dFL, sdBox(p - vec3(-1420.0, 210.0, -195.0), vec3(92.0, 210.0, 64.0)));
+            dFL = min(dFL, sdBox(p - vec3(-268.0, 118.0, -252.0), vec3(48.0, 5.0, 11.0)));
+            dFL = min(dFL, sdBox(p - vec3(-472.0, 186.0, -216.0), vec3(54.0, 5.5, 12.0)));
+            dFL = min(dFL, sdBox(p - vec3(-684.0, 154.0, -182.0), vec3(52.0, 5.5, 12.0)));
+            d = min(d, dFL);
+        }
+
+        if (p.x > 160.0) {
+            float dFR = sdBox(p - vec3(358.0, 128.0, -290.0), vec3(122.0, 128.0, 62.0));
+            dFR = min(dFR, sdBox(p - vec3(392.0, 224.0, -326.0), vec3(68.0, 224.0, 58.0)));
+            dFR = min(dFR, sdBox(p - vec3(372.0, 186.0, -218.0), vec3(94.0, 10.0, 38.0)));
+            dFR = min(dFR, sdBox(p - vec3(584.0, 170.0, -230.0), vec3(124.0, 170.0, 68.0)));
+            dFR = min(dFR, sdBox(p - vec3(610.0, 246.0, -258.0), vec3(70.0, 246.0, 62.0)));
+            dFR = min(dFR, sdBox(p - vec3(908.0, 145.0, -190.0), vec3(222.0, 145.0, 76.0)));
+            dFR = min(dFR, sdBox(p - vec3(945.0, 260.0, -216.0), vec3(82.0, 260.0, 68.0)));
+            dFR = min(dFR, sdBox(p - vec3(1400.0, 118.0, -162.0), vec3(310.0, 118.0, 76.0)));
+            dFR = min(dFR, sdBox(p - vec3(1460.0, 198.0, -188.0), vec3(96.0, 198.0, 64.0)));
+            dFR = min(dFR, sdBox(p - vec3(268.0, 112.0, -248.0), vec3(48.0, 5.0, 11.0)));
+            dFR = min(dFR, sdBox(p - vec3(478.0, 206.0, -208.0), vec3(54.0, 5.5, 12.0)));
+            dFR = min(dFR, sdBox(p - vec3(698.0, 162.0, -172.0), vec3(52.0, 5.5, 12.0)));
+            d = min(d, dFR);
+        }
+
+        float dSeawall = min(
+            sdBox(p - vec3(-860.0, 18.0, -148.0), vec3(720.0, 22.0, 22.0)),
+            sdBox(p - vec3( 880.0, 18.0, -140.0), vec3(720.0, 22.0, 22.0))
+        );
+        d = min(d, dSeawall);
+
+        return d;
+    }
+
+    // 共用塔高計算（與天橋及警示燈座標 100% 同步）
+    float getCityHeight(float r1, float cellZ, float rowHas585) {
+        float depthBoost = smoothstep(-540.0, -1850.0, cellZ) * 440.0;
+        float hT = 470.0 + pow(max(r1, 0.0001), 0.72) * 530.0 + depthBoost;
+        if (r1 > 0.78) hT += 240.0;
+        if (rowHas585 > 0.62) hT = max(hT, 660.0);
+        return hT;
+    }
+
+    // ------------------------------------------------------------------
+    // 超高密度複雜迷宮城林（雙生塔＋四角巨柱＋結構挑台環＋懸臂艙＋斜撐＋5層連橋）
+    // ------------------------------------------------------------------
+    vec2 mapRearCity(vec3 p) {
+        float cz = min(p.z, CITY_ORIGIN_Z - 0.01);
+        float zr = cz - CITY_ORIGIN_Z;
+        vec2 id = floor(vec2(p.x, zr) / CITY_GRID);
+        vec2 local = vec2(p.x, zr) - (id + 0.5) * CITY_GRID;
+        vec3 q = vec3(local.x, p.y, local.y);
+
+        float r1 = hash(id * 1.37);
+        float r2 = hash(id * 2.13 + vec2(4.7, 1.9));
+        float r3 = hash(id * 0.91 + vec2(7.3, 5.2));
+        float r4 = hash(id * 3.17 + vec2(11.1, 2.8));
+
+        // 整行／整列共用雜湊，確保 5 層不規則高架橋 100% 跨格連貫唔懸空
+        float rowHas316 = hash(vec2(41.2, id.y * 1.93));
+        float rowHas585 = hash(vec2(17.3, id.y * 2.71));
+        float colHas188 = hash(vec2(id.x * 3.13, 13.4));
+        float colHas438 = hash(vec2(id.x * 3.13, 29.7));
+
+        float cellZ = (id.y + 0.5) * CITY_GRID + CITY_ORIGIN_Z;
+        float hT = getCityHeight(r1, cellZ, rowHas585);
+
+        float wx = 40.0 + r2 * 20.0;
+        float wz = 38.0 + r3 * 20.0;
+        float offX = (r3 - 0.5) * 16.0;
+        float offZ = (r4 - 0.5) * 16.0;
+        vec3 qM = q - vec3(offX, 0.0, offZ);
+
+        // 1. 厚重底座與主塔身
+        float dPodium = sdBox(q - vec3(0.0, 58.0, 0.0), vec3(min(wx + 12.0, 74.0), 58.0, min(wz + 12.0, 74.0)));
+        float dTower  = sdBox(qM - vec3(0.0, hT * 0.5, 0.0), vec3(wx, hT * 0.5, wz));
+        float dCity   = min(dPodium, dTower);
+        float matCity = 1.0;
+
+        // 2. 四角外露垂直巨柱扶壁（abs 鏡像摺疊，單一 Box 做出 4 道粗獷立柱陰影槽）
+        vec3 qRib = vec3(abs(qM.x) - (wx - 3.0), qM.y - hT * 0.46, abs(qM.z) - (wz - 3.0));
+        dCity = min(dCity, sdBox(qRib, vec3(7.0, hT * 0.46, 7.0)));
+
+        // 3. 週期性水平結構挑台環（115/135/155m 間距，切出機械層立體感）
+        float collarP = 115.0 + floor(r2 * 3.0) * 20.0;
+        if (p.y > 110.0 - dCity && p.y < hT + dCity) {
+            float cyMax = max(floor((hT - 55.0) / collarP), 1.0);
+            float cyC = clamp(floor(qM.y / collarP), 1.0, cyMax);
+            float dCollar = sdBox(qM - vec3(0.0, (cyC + 0.5) * collarP, 0.0), vec3(wx + 7.0, 5.8 + r3 * 2.5, wz + 7.0));
+            dCity = min(dCity, dCollar);
+        }
+
+        // 4. 非對稱雙生副塔
+        float sideX = (r3 > 0.5) ? 1.0 : -1.0;
+        float sideZ = (r2 > 0.5) ? 1.0 : -1.0;
+        float hW = hT * (0.48 + r4 * 0.34);
+        float wX2 = 20.0 + r1 * 15.0;
+        float wZ2 = 20.0 + r4 * 15.0;
+        float wingCX = sideX * min(wx * 0.68, 79.0 - wX2);
+        float wingCZ = sideZ * min(wz * 0.65, 79.0 - wZ2);
+        if (p.y < hW + 25.0 + dCity) {
+            dCity = min(dCity, sdBox(q - vec3(wingCX, hW * 0.5, wingCZ), vec3(wX2, hW * 0.5, wZ2)));
+        }
+
+        // 5. 副塔接駁主塔嘅斜向粗獷巨撐
+        if (hT - hW > 110.0 && p.y > hW - 22.0 - dCity && p.y < hW + 86.0 + dCity) {
+            dCity = min(dCity, sdCapsule(q, vec3(wingCX, hW - 14.0, wingCZ), vec3(offX, hW + 78.0, offZ), 4.2));
+        }
+
+        // 6. 中高空突懸機械艙（伸出峽谷，製造強烈壓迫視差）
+        float cantY = 210.0 + r4 * max(hT * 0.44, 60.0);
+        float cantHY = 20.0 + r3 * 16.0;
+        if (abs(p.y - cantY) - cantHY < dCity) {
+            float cantCX = clamp(offX - sideX * (wx * 0.76), -60.0, 60.0);
+            float cantCZ = clamp(offZ + (r2 - 0.5) * 26.0, -56.0, 56.0);
+            dCity = min(dCity, sdBox(q - vec3(cantCX, cantY, cantCZ), vec3(20.0 + r4 * 3.0, cantHY, 17.0 + r1 * 10.0)));
+        }
+
+        // 7. 雙層階梯頂冠＋鋼鐵尖頂天線
+        if (p.y > hT - 25.0 - dCity) {
+            float capH = 28.0 + r2 * 44.0;
+            float capH2 = 22.0 + r4 * 38.0;
+            float dCap1 = sdBox(qM - vec3((r3 - 0.5) * 10.0, hT + capH * 0.5 - 2.0, (r1 - 0.5) * 10.0), vec3(wx * 0.70, capH * 0.5 + 2.0, wz * 0.70));
+            float dCap2 = sdBox(qM - vec3((r4 - 0.5) * 18.0, hT + capH + capH2 * 0.5 - 2.0, (r2 - 0.5) * 18.0), vec3(wx * 0.36, capH2 * 0.5 + 2.0, wz * 0.36));
+            dCity = min(dCity, min(dCap1, dCap2));
+            if (r1 > 0.56) {
+                float antX = offX + (r4 - 0.5) * 14.0;
+                float antZ = offZ + (r2 - 0.5) * 14.0;
+                float antTop = hT + capH + capH2 + 65.0 + r4 * 70.0;
+                float dAnt = sdCapsule(q, vec3(antX, hT + capH + capH2 - 4.0, antZ), vec3(antX, antTop, antZ), 1.8);
+                if (dAnt < dCity) { dCity = dAnt; matCity = 2.0; }
+            }
+        }
+
+        // 8. 5 層全連續交錯巨型高架橋（最前排 id.y == -1 嘅 Z 橋由塔心向後連，唔向前懸空凸出）
+        float dViaX1 = sdBox(q - vec3(0.0, 82.0, 0.0), vec3(CITY_GRID * 0.5 + 2.0, 7.5, 13.0));
+        dCity = min(dCity, dViaX1);
+
+        if (colHas188 > 0.25) {
+            float dViaZ1 = (id.y <= -1.5)
+                ? sdBox(q - vec3(0.0, 188.0, 0.0), vec3(12.5, 8.5, CITY_GRID * 0.5 + 2.0))
+                : sdBox(q - vec3(0.0, 188.0, -CITY_GRID * 0.25), vec3(12.5, 8.5, CITY_GRID * 0.25 + 2.0));
+            dCity = min(dCity, dViaZ1);
+        }
+        if (rowHas316 > 0.30) {
+            dCity = min(dCity, sdBox(q - vec3(0.0, 316.0, 0.0), vec3(CITY_GRID * 0.5 + 2.0, 9.5, 11.5)));
+        }
+        if (colHas438 > 0.42) {
+            float dViaZ2 = (id.y <= -1.5)
+                ? sdBox(q - vec3(0.0, 438.0, 0.0), vec3(10.5, 10.5, CITY_GRID * 0.5 + 2.0))
+                : sdBox(q - vec3(0.0, 438.0, -CITY_GRID * 0.25), vec3(10.5, 10.5, CITY_GRID * 0.25 + 2.0));
+            dCity = min(dCity, dViaZ2);
+        }
+        if (rowHas585 > 0.62) {
+            dCity = min(dCity, sdBox(q - vec3(0.0, 585.0, 0.0), vec3(CITY_GRID * 0.5 + 2.0, 12.5, 14.0)));
+        }
+
+        return vec2(max(dCity, p.z - CITY_ORIGIN_Z), matCity);
+    }
+
+    float mapLightOcclude(vec3 p) {
+        float d = sdBox(p - vec3(-166.0, 198.0, -340.0), vec3(72.0, 198.0, 72.0));
+        d = min(d, sdBox(p - vec3(166.0, 206.0, -340.0), vec3(72.0, 206.0, 72.0)));
+        float dW = sdBox(p - vec3(0.0, 195.0, -408.0), vec3(310.0, 195.0, 36.0));
+        vec2 ep = (p.xy - vec2(0.0, 138.0)) / vec2(72.0, 108.0);
+        dW = max(dW, -(length(ep) - 1.0) * 72.0);
+        return min(d, dW);
+    }
+
+    // 完整場景（0=草原, 1=清水混凝土, 2=生鏽鋼材/塔吊/天線, 3=騎手, 4=青苔暗石）
+    vec2 map(vec3 p) {
+        float d = p.y - getGroundY(p.xz);
+        float mat = 0.0;
+
+        float dHero = mapConcreteHero(p);
+        if (dHero < 14.0 && p.y > 32.0 && abs(p.x) > 95.0) {
+            float vy = mod(p.y, 46.0) - 23.0;
+            float groove = max(sdBox(vec3(p.x, vy, p.z), vec3(1900.0, 1.8, 900.0)), -(dHero + 1.6));
+            dHero = max(dHero, -groove);
+        }
+        if (dHero < d) { d = dHero; mat = 1.0; }
+
+        // 最前排塔面在 z <= -461
+        if (p.z + 460.0 < d) {
+            vec2 cityRes = mapRearCity(p);
+            if (cityRes.x < d) { d = cityRes.x; mat = cityRes.y; }
+        }
+
+        float dSteelBound = sdBox(p - vec3(0.0, 290.0, -295.0), vec3(230.0, 260.0, 95.0));
+        if (dSteelBound < d) {
+            float spL = sdCapsule(p, vec3(-190.0, 446.0, -358.0), vec3(-190.0, 514.0, -358.0), 1.6);
+            float spR = sdCapsule(p, vec3( 194.0, 464.0, -358.0), vec3( 194.0, 536.0, -358.0), 1.6);
+            float mast = sdBox(p - vec3(-96.0, 240.0, -220.0), vec3(3.6, 86.0, 3.6));
+            float jib = sdCapsule(p, vec3(-124.0, 310.0, -220.0), vec3(18.0, 298.0, -220.0), 2.2);
+            float bent = sdCapsule(p, vec3(18.0, 298.0, -220.0), vec3(56.0, 244.0, -216.0), 1.7);
+            float cable = sdCapsule(p, vec3(-96.0, 326.0, -220.0), vec3(16.0, 299.0, -220.0), 0.5);
+            float cable2 = sdCapsule(p, vec3(36.0, 272.0, -218.0), vec3(36.0, 224.0, -218.0), 0.42);
+            float dSteel = min(min(spL, spR), min(min(mast, jib), min(bent, min(cable, cable2))));
+            if (dSteel < d) { d = dSteel; mat = 2.0; }
+        }
+
+        if (p.z > 80.0 && p.z < 260.0 && p.y < 26.0) {
+            vec3 rp1 = p - vec3(-74.0, getGroundY(vec2(-74.0, 198.0)) + 2.6, 198.0);
+            rp1.xy *= rot(0.36);
+            rp1.xz *= rot(0.42);
+            float slab1 = sdBox(rp1, vec3(10.5, 2.2, 4.4));
+            if (slab1 < d) { d = slab1; mat = 1.0; }
+
+            vec3 rp2 = p - vec3(86.0, getGroundY(vec2(86.0, 206.0)) + 2.1, 206.0);
+            rp2.xz *= rot(-0.28);
+            float stub = sdBox(rp2, vec3(6.8, 3.0, 5.4));
+            float beam1 = sdCapsule(p, vec3(84.0, 2.0, 204.0), vec3(77.0, 15.5, 200.0), 0.45);
+            float beam2 = sdCapsule(p, vec3(89.0, 2.5, 207.0), vec3(96.0, 11.8, 202.0), 0.35);
+            if (stub < d) { d = stub; mat = 1.0; }
+            if (min(beam1, beam2) < d) { d = min(beam1, beam2); mat = 2.0; }
+        }
+
+        if (p.y < 24.0 && p.z > -40.0 && p.z < 275.0) {
+            vec2 rid = floor(p.xz / 42.0);
+            float rh = hash(rid + vec2(3.7, 9.1));
+            if (rh > 0.72 && (p.z < 120.0 || p.z > 164.0)) {
+                vec2 center = (rid + 0.5) * 42.0 + (vec2(hash(rid), hash(rid + 2.3)) - 0.5) * 16.0;
+                if (length(center - vec2(0.0, 290.0)) > 26.0) {
+                    float gy = getGroundY(center);
+                    float sz = 1.2 + rh * 1.8;
+                    vec3 rp = p - vec3(center.x, gy + sz * 0.22, center.y);
+                    float rock = length(rp * vec3(1.0, 1.9, 0.85)) - sz;
+                    if (rock < d) { d = rock; mat = 4.0; }
+                }
+            }
+        }
+
+        if (p.z > 128.0 && p.z < 156.0 && p.y < 14.0) {
+            float lead = horseLeadX();
+            float h1 = sdHorseRider(p, vec3(lead - 19.0, getGroundY(vec2(lead - 19.0, 140.0)), 140.0), u_time * 12.6);
+            float h2 = sdHorseRider(p, vec3(lead,        getGroundY(vec2(lead,        146.0)), 146.0), u_time * 13.4 + 2.0);
+            float h3 = sdHorseRider(p, vec3(lead + 17.0, getGroundY(vec2(lead + 17.0, 136.0)), 136.0), u_time * 12.1 + 3.9);
+            float dH = min(h1, min(h2, h3));
+            if (dH < d) { d = dH; mat = 3.0; }
+        }
+
+        return vec2(d, mat);
+    }
+
+    // 網格邊界安全步進（與 CITY_ORIGIN_Z 對齊）
+    vec2 rayMarch(vec3 ro, vec3 rd) {
+        float dO = 0.0;
+        float mat = 0.0;
+        for (int i = 0; i < MAX_STEPS; i++) {
+            vec3 p = ro + rd * dO;
+            vec2 res = map(p);
+            float dStep = res.x * 0.85;
+            if (p.z < -440.0) {
+                float tWall = 1e9;
+                if (abs(rd.x) > 0.0005) {
+                    float gx = (floor(p.x / CITY_GRID) + step(0.0, rd.x)) * CITY_GRID;
+                    tWall = min(tWall, (gx - p.x) / rd.x);
+                }
+                if (abs(rd.z) > 0.0005) {
+                    float gz = (floor((p.z - CITY_ORIGIN_Z) / CITY_GRID) + step(0.0, rd.z)) * CITY_GRID + CITY_ORIGIN_Z;
+                    tWall = min(tWall, (gz - p.z) / rd.z);
+                }
+                dStep = min(dStep, max(tWall, 0.0) + 1.2);
+            }
+            dO += dStep;
+            mat = res.y;
+            if (dO > MAX_DIST || abs(res.x) < SURF_DIST * (1.0 + dO * 0.0018)) break;
+        }
+        return vec2(dO, mat);
+    }
+
+    vec3 getNormal(vec3 p) {
+        float e = 0.10 + length(p - u_camPos) * 0.00048;
+        vec2 k = vec2(1.0, -1.0);
+        return normalize(
+            k.xyy * map(p + k.xyy * e).x +
+            k.yyx * map(p + k.yyx * e).x +
+            k.yxy * map(p + k.yxy * e).x +
+            k.xxx * map(p + k.xxx * e).x
+        );
+    }
+
+    // 大尺度粗獷環境遮蔽（城林內部自動放大 2.4x 強化峽谷死角黑影）
+    float calcAO(vec3 pos, vec3 nor) {
+        float occ = 0.0;
+        float sca = 1.0;
+        float aoScale = (pos.z < -445.0) ? 2.4 : 1.0;
+        for (int i = 0; i < 4; i++) {
+            float h = (1.1 + 5.2 * float(i)) * aoScale;
+            float d = map(pos + h * nor).x;
+            occ += ((h - d) / aoScale) * sca;
+            sca *= 0.56;
+        }
+        return clamp(1.0 - 0.15 * occ, 0.08, 1.0);
+    }
+
+    float calcShadow(vec3 ro, vec3 rd) {
+        float res = 1.0;
+        float t = 2.4;
+        for (int i = 0; i < 26; i++) {
+            float h = map(ro + rd * t).x;
+            res = min(res, 6.0 * h / t);
+            t += clamp(h, 1.5, 36.0);
+            if (res < 0.06 || t > 560.0) break;
+        }
+        return clamp(res, 0.06, 1.0);
+    }
+
+    float concreteHeight(vec3 p, vec3 n, float dFade, float microFade) {
+        vec3 an = abs(n);
+        vec2 uv = (an.y > an.x && an.y > an.z) ? p.xz : ((an.x > an.z) ? p.zy : p.xy);
+        float isWall = 1.0 - step(0.68, an.y);
+
+        vec2 puv = vec2(uv.x * 0.038, uv.y * 0.066);
+        vec2 pid = floor(puv);
+        vec2 loc = fract(puv);
+        float pRand = hash(pid);
+
+        float edgeDist = min(min(loc.x, 1.0 - loc.x), min(loc.y, 1.0 - loc.y));
+        float seam = smoothstep(0.0, 0.022 + (1.0 - dFade) * 0.015, edgeDist);
+        float h = 0.76 + (pRand - 0.5) * 0.06 - (1.0 - seam) * 0.22;
+
+        if (microFade > 0.02) {
+            float plank = abs(fract(uv.x * 0.72) - 0.5);
+            h -= smoothstep(0.43, 0.50, plank) * 0.045 * microFade;
+        }
+
+        if (isWall > 0.5 && dFade > 0.12) {
+            vec2 hLoc = fract(loc * 2.0) - 0.5;
+            float hole = 1.0 - smoothstep(0.025, 0.065, length(hLoc));
+            h -= hole * 0.36 * dFade;
+        }
+
+        if (microFade > 0.02) {
+            float grit = noise(uv * 1.4) * 0.58 + noise(uv * 4.5) * 0.42;
+            h += (grit - 0.5) * 0.10 * microFade;
+        }
+
+        return clamp(h, 0.0, 1.0);
+    }
+
+    vec3 concreteMaterial(vec3 p, vec3 n, float dFade, float microFade, out float outWet, out float outLit) {
+        vec3 an = abs(n);
+        vec2 uv = (an.y > an.x && an.y > an.z) ? p.xz : ((an.x > an.z) ? p.zy : p.xy);
+        float isWall = 1.0 - step(0.68, an.y);
+        float inCity = smoothstep(-420.0, -520.0, p.z);
+
+        vec2 puv = vec2(uv.x * 0.038, uv.y * 0.066);
+        vec2 pid = floor(puv);
+        vec2 loc = fract(puv);
+        float pRand = hash(pid);
+
+        // 城林內部採用更深沉壓抑嘅冷濕深灰清水模
+        vec3 base = mix(vec3(0.225, 0.238, 0.244), vec3(0.165, 0.178, 0.186), inCity) * mix(0.88, 1.10, pRand);
+
+        float macro = fbm(uv * 0.015);
+        float verticalStain = fbm(vec2(uv.x * 0.065, uv.y * 0.0075));
+        base *= mix(0.56, 1.14, macro * 0.52 + verticalStain * 0.48);
+
+        if (microFade > 0.02) {
+            float fine = noise(uv * 2.1) * 0.6 + noise(uv * 6.5) * 0.4;
+            base *= mix(1.0, 0.84 + 0.32 * fine, microFade);
+        }
+
+        float edgeDist = min(min(loc.x, 1.0 - loc.x), min(loc.y, 1.0 - loc.y));
+        float seamDark = 1.0 - smoothstep(0.0, 0.025 + (1.0 - dFade) * 0.018, edgeDist);
+        base = mix(base, vec3(0.055, 0.062, 0.068), seamDark * 0.48);
+
+        if (isWall > 0.5 && dFade > 0.08) {
+            vec2 hLoc = fract(loc * 2.0) - 0.5;
+            float hole = (1.0 - smoothstep(0.025, 0.068, length(hLoc))) * dFade;
+            base = mix(base, vec3(0.03, 0.034, 0.04), hole * 0.86);
+            float colX = abs(fract(loc.x * 2.0) - 0.5);
+            float drip = smoothstep(0.08, 0.01, colX) * smoothstep(0.0, 0.9, 1.0 - loc.y) * smoothstep(0.32, 0.84, verticalStain);
+            base = mix(base, vec3(0.14, 0.085, 0.052), drip * 0.38 * dFade);
+        }
+
+        float wetStreak = smoothstep(0.42, 0.76, fbm(vec2(uv.x * 0.14, uv.y * 0.016)));
+        float wetLow = 1.0 - smoothstep(10.0, 180.0, p.y);
+        float isRoof = step(0.72, n.y);
+        if (isRoof > 0.5) {
+            base = mix(base, vec3(0.08, 0.09, 0.095), 0.62);
+            float tarEdge = smoothstep(0.3, 0.7, fbm(p.xz * 0.045));
+            outWet = clamp(0.35 + 0.55 * tarEdge, 0.0, 1.0);
+        } else {
+            outWet = clamp(wetStreak * isWall * 0.85 + wetLow * 0.42, 0.0, 1.0);
+        }
+        base *= mix(1.0, 0.56, outWet);
+
+        // 密集工業通風長槽與稀疏微燈（烘托千米巨構尺度感）
+        outLit = 0.0;
+        if (isWall > 0.5) {
+            vec2 sScale = mix(vec2(0.065, 0.052), vec2(0.095, 0.072), inCity);
+            vec2 sCell = floor(uv * sScale);
+            vec2 sLoc = fract(uv * sScale) - 0.5;
+            float band = smoothstep(0.42, 0.66, fbm(sCell * 0.14 + 1.2));
+            float slit = step(abs(sLoc.y), 0.11) * step(abs(sLoc.x), 0.40) * band * step(0.30, hash(sCell));
+            base = mix(base, vec3(0.016, 0.022, 0.026), slit * 0.90);
+
+            // 巨型暗黑水平機械設備層暗帶
+            float mechBand = step(0.88, fract(p.y * 0.0085)) * inCity;
+            base = mix(base, vec3(0.032, 0.036, 0.042), mechBand * 0.65);
+
+            float litThresh = mix(0.978, 0.952, inCity);
+            float litPick = step(litThresh, hash(sCell + 9.4));
+            float flicker = 0.70 + 0.30 * sin(u_time * 1.9 + hash(sCell) * 40.0);
+            outLit = slit * litPick * flicker;
+        }
+
+        float mossH = 1.0 - smoothstep(4.0, 110.0, p.y);
+        float mossN = smoothstep(0.42, 0.78, fbm(p.xz * 0.05 + vec2(p.y * 0.02, 0.0)));
+        base = mix(base, vec3(0.05, 0.075, 0.04), mossH * mossN * 0.72);
+
+        return base;
+    }
+
+    float horseDust(vec3 ro, vec3 rd, float maxT) {
+        if (abs(rd.y) < 0.002) return 0.0;
+        float lead = horseLeadX();
+        float acc = 0.0;
+        for (int i = 0; i < 3; i++) {
+            float ox = (i == 0) ? -19.0 : ((i == 1) ? 0.0 : 17.0);
+            float oz = (i == 0) ? 140.0 : ((i == 1) ? 146.0 : 136.0);
+            float hy = getGroundY(vec2(lead + ox, oz)) + 1.0;
+            float tP = (hy - ro.y) / rd.y;
+            if (tP > 0.0 && tP < maxT) {
+                vec3 h = ro + rd * tP;
+                float dx = h.x - (lead + ox);
+                float dz = h.z - oz;
+                if (dx < 0.4 && dx > -28.0 && abs(dz) < 6.0) {
+                    float tr = smoothstep(-28.0, -3.0, dx) * (1.0 - smoothstep(-2.0, 0.4, dx));
+                    float spread = 1.4 + (-dx) * 0.14;
+                    float puff = exp(-(dz * dz) / (spread * spread)) * tr;
+                    acc += puff * (0.45 + 0.55 * fbm(vec2(h.x * 0.18 - u_time * 0.4, h.z * 0.24)));
+                }
+            }
+        }
+        return clamp(acc * 0.52, 0.0, 0.48);
+    }
+
+    vec3 addBeacon(vec3 ro, vec3 rd, float hitDist, vec3 bp, float phase) {
+        vec3 toB = bp - ro;
+        float tB = dot(toB, rd);
+        if (tB <= 0.0 || tB >= hitDist) return vec3(0.0);
+        float d2 = dot(toB - rd * tB, toB - rd * tB);
+        float blink = smoothstep(0.45, 0.90, sin(u_time * 2.0 + phase));
+        float glow = exp(-d2 / (4.5 + tB * 0.018)) * (0.35 + 1.40 * blink);
+        return vec3(1.65, 0.15, 0.08) * glow * exp(-tB * 0.00038);
+    }
+
+    float rainLayer(vec2 uv, float scale, float speed, float angle) {
+        uv *= rot(angle);
+        uv.y += u_time * speed;
+        vec2 g = uv * vec2(scale * 4.2, scale * 0.36);
+        vec2 id = floor(g);
+        vec2 f = fract(g);
+        float drop = smoothstep(0.45, 0.50, f.x) * (1.0 - smoothstep(0.50, 0.55, f.x));
+        drop *= smoothstep(0.0, 0.42, f.y) * (1.0 - smoothstep(0.68, 1.0, f.y));
+        return drop * step(0.88, hash(id));
+    }
+
+    void main() {
+        vec2 uv = (gl_FragCoord.xy - 0.5 * u_resolution.xy) / u_resolution.y;
+        vec3 ro = u_camPos;
+        vec3 rd = normalize(u_camRight * uv.x + u_camUp * uv.y + u_camDir * 1.15);
+
+        vec3 sunDir = normalize(vec3(-0.68, 0.42, 0.60));
+        float sunDot = max(0.0, dot(rd, sunDir));
+
+        // 壓抑低矮暴風烏雲天空
+        vec3 skyHorizon = vec3(0.092, 0.116, 0.128);
+        vec3 skyZenith  = vec3(0.016, 0.025, 0.038);
+        vec3 skyCol = mix(skyHorizon, skyZenith, smoothstep(-0.04, 0.52, rd.y));
+        skyCol += vec3(0.40, 0.43, 0.41) * pow(max(sunDot, 0.0001), 9.0) * 0.28;
+        if (rd.y > -0.02) {
+            vec2 cuv = rd.xz / (abs(rd.y) + 0.20);
+            float cl = fbm(cuv * 0.58 + vec2(u_time * 0.011, -u_time * 0.004));
+            float cl2 = fbm(cuv * 1.5 - vec2(u_time * 0.018, 0.0));
+            vec3 cloudDark = vec3(0.020, 0.028, 0.038);
+            vec3 cloudRim  = vec3(0.19, 0.22, 0.23);
+            vec3 cloudCol = mix(cloudDark, cloudRim, smoothstep(0.32, 0.88, cl2 + sunDot * 0.4));
+            skyCol = mix(skyCol, cloudCol, smoothstep(0.28, 0.76, cl) * smoothstep(-0.02, 0.12, rd.y) * 0.84);
+        }
+
+        vec2 hit = rayMarch(ro, rd);
+        float d = hit.x;
+        float mat = hit.y;
+        vec3 col = skyCol;
+
+        if (d < MAX_DIST) {
+            vec3 p = ro + rd * d;
+            vec3 n = getNormal(p);
+            float dif = max(dot(n, sunDir), 0.0);
+            float ao = (mat < 0.5) ? 1.0 : calcAO(p, n);
+            float sh = (mat < 3.0 && d < 1200.0) ? calcShadow(p + n * 0.45, sunDir) : 1.0;
+
+            if (mat < 0.5) {
+                float macro = fbm(p.xz * 0.011);
+                float windWave = fbm(vec2(p.x * 0.017 - u_time * 0.06, p.z * 0.052));
+                float detailFade = 1.0 - smoothstep(25.0, 290.0, d);
+                float grain = mix(0.5, noise(vec2(p.x * 0.88, p.z * 2.6)), detailFade);
+
+                vec3 deepMoss  = vec3(0.042, 0.060, 0.034);
+                vec3 coldOlive = vec3(0.100, 0.128, 0.064);
+                vec3 ashStraw  = vec3(0.195, 0.165, 0.084);
+                vec3 mudTrack  = vec3(0.080, 0.072, 0.056);
+
+                vec3 grass = mix(coldOlive, ashStraw, smoothstep(0.30, 0.80, macro * 0.6 + windWave * 0.4));
+                grass = mix(grass, deepMoss, (1.0 - windWave) * 0.44);
+
+                float trackMask = exp(-pow((p.z - 141.0) / 10.5, 2.0)) * (0.4 + 0.6 * noise(p.xz * 0.09));
+                grass = mix(grass, mudTrack, trackMask * 0.46);
+                grass *= 0.82 + 0.32 * grain;
+
+                float cloudSh = smoothstep(0.30, 0.72, fbm(p.xz * 0.0048 + vec2(u_time * 0.012, -0.25)));
+                float lightScale = mix(0.38, 1.12, cloudSh);
+                col = grass * (dif * sh * lightScale * vec3(0.96, 0.90, 0.78) + vec3(0.13, 0.17, 0.18));
+
+                float puddle = smoothstep(0.66, 0.75, fbm(p.xz * 0.028 + vec2(4.2, -1.7))) * smoothstep(0.0, 1.0, trackMask + 0.45);
+                if (puddle > 0.01 && d < 360.0) {
+                    vec3 rn = normalize(n + vec3(noise(p.xz * 1.5) - 0.5, 0.0, noise(p.xz * 1.5 + 7.1) - 0.5) * 0.015);
+                    vec3 refl = reflect(rd, rn);
+                    vec3 skyRef = mix(vec3(0.12, 0.15, 0.17), vec3(0.025, 0.036, 0.05), smoothstep(0.0, 0.48, refl.y));
+                    float bRef = (refl.z < -0.15) ? 0.25 : 1.0;
+                    float fres = pow(max(1.0 - max(dot(-rd, rn), 0.0), 0.0001), 3.0);
+                    col = mix(col, skyRef * bRef, puddle * (0.40 + 0.52 * fres));
+                }
+
+            } else if (mat < 1.5) {
+                float dFade = 1.0 - smoothstep(240.0, 1300.0, d);
+                float microFade = 1.0 - smoothstep(24.0, 195.0, d);
+
+                float wet = 0.0;
+                float litWin = 0.0;
+                vec3 conc = concreteMaterial(p, n, dFade, microFade, wet, litWin);
+
+                vec3 bn = n;
+                if (dFade > 0.03) {
+                    vec3 upRef = (abs(n.y) > 0.9) ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+                    vec3 T = normalize(cross(upRef, n));
+                    vec3 B = normalize(cross(n, T));
+                    float eps = clamp(d * 0.0018, 0.05, 0.9);
+                    float h0 = concreteHeight(p, n, dFade, microFade);
+                    float hT = concreteHeight(p + T * eps, n, dFade, microFade);
+                    float hB = concreteHeight(p + B * eps, n, dFade, microFade);
+                    vec3 grad = T * (hT - h0) + B * (hB - h0);
+                    bn = normalize(n - grad * 1.50);
+                }
+
+                // 城林深淵底部壓暗環境光，令峽谷深不見底
+                float inCityWall = smoothstep(-440.0, -540.0, p.z);
+                float abyssShade = mix(1.0, mix(0.24, 1.0, smoothstep(30.0, 620.0, p.y)), inCityWall);
+
+                float bdif = max(dot(bn, sunDir), 0.0);
+                vec3 halfVec = normalize(sunDir - rd);
+                float spec = pow(max(dot(bn, halfVec), 0.0001), mix(12.0, 72.0, wet)) * mix(0.04, 0.36, wet) * sh;
+                float fresnel = pow(max(1.0 - max(dot(bn, -rd), 0.0), 0.0001), 4.0);
+
+                vec3 sunCol = vec3(1.14, 1.06, 0.94);
+                vec3 skyAmb = vec3(0.14, 0.20, 0.26) * abyssShade;
+                col = conc * (bdif * sh * sunCol + ao * skyAmb * 1.08);
+                col += sunCol * spec;
+                col += vec3(0.15, 0.21, 0.26) * fresnel * mix(0.05, 0.44, wet) * ao * abyssShade;
+
+                if (litWin > 0.001) {
+                    vec3 winCol = (hash(floor(p.xz * 0.065 + p.y * 0.05)) > 0.42) ? vec3(1.10, 0.60, 0.20) : vec3(0.30, 0.80, 0.94);
+                    col += winCol * litWin * 1.45;
+                }
+
+            } else if (mat < 2.5) {
+                float rust = fbm(p.xy * 0.18 + p.z * 0.12);
+                vec3 steel = mix(vec3(0.045, 0.052, 0.058), vec3(0.20, 0.095, 0.050), smoothstep(0.34, 0.76, rust));
+                float specS = pow(max(dot(n, normalize(sunDir - rd)), 0.0001), 28.0) * 0.22 * sh;
+                col = steel * (dif * sh * vec3(1.0, 0.92, 0.80) + ao * vec3(0.14, 0.19, 0.24)) + vec3(0.45, 0.48, 0.50) * specS;
+
+            } else if (mat < 3.5) {
+                col = vec3(0.025, 0.026, 0.028) + vec3(0.12, 0.10, 0.08) * dif;
+
+            } else {
+                float rNoise = fbm(p.xz * 0.45 + p.y * 0.35);
+                vec3 rock = mix(vec3(0.075, 0.082, 0.085), vec3(0.065, 0.105, 0.048), smoothstep(0.3, 0.85, n.y * rNoise + 0.2));
+                col = rock * (dif * sh * vec3(0.95, 0.88, 0.78) + ao * vec3(0.15, 0.20, 0.22));
+            }
+        }
+
+        float dust = horseDust(ro, rd, d);
+        if (dust > 0.0) col = mix(col, vec3(0.18, 0.19, 0.16), dust);
+
+        float j = hash(gl_FragCoord.xy + fract(u_time)) * 0.8;
+        float maxRay = min(d, 640.0);
+        float beam = 0.0;
+        for (int i = 0; i < 6; i++) {
+            float tR = (float(i) + j) / 6.0 * maxRay;
+            vec3 sp = ro + rd * tR;
+            if (sp.y > 0.0 && sp.y < 420.0) {
+                if (mapLightOcclude(sp + sunDir * 55.0) > 3.5) beam += 1.0;
+            }
+        }
+        col += vec3(0.24, 0.30, 0.32) * (beam / 6.0) * pow(max(sunDot, 0.0001), 2.5) * (1.0 - exp(-maxRay * 0.0020)) * 0.18;
+
+        // 動態深淵低空霧：入城後霧層大幅增高加厚，吞沒底部峽谷
+        float camInCity = smoothstep(-380.0, -540.0, ro.z);
+        float fogFalloff = mix(0.020, 0.0056, camInCity);
+        float d0 = mix(0.0022, 0.0036, camInCity);
+        float y0 = max(ro.y, 0.0);
+        float y1 = max((d < MAX_DIST) ? (ro + rd * d).y : (ro.y + rd.y * 1600.0), 0.0);
+        float seg = min(d, 2200.0);
+        float fogHeight;
+        if (abs(y1 - y0) < 0.5) {
+            fogHeight = exp(-y0 * fogFalloff) * seg * d0;
+        } else {
+            fogHeight = d0 * seg * (exp(-y0 * fogFalloff) - exp(-y1 * fogFalloff)) / ((y1 - y0) * fogFalloff);
+        }
+        float groundFog = clamp(1.0 - exp(-max(fogHeight, 0.0)), 0.0, mix(0.65, 0.82, camInCity));
+        float aerialRate = mix(0.00032, 0.00046, camInCity);
+        float aerialFog = (1.0 - exp(-min(d, MAX_DIST) * aerialRate)) * 0.80;
+        float totalFog = clamp(groundFog + aerialFog, 0.0, 0.90);
+        vec3 fogCol = mix(vec3(0.072, 0.094, 0.106), vec3(0.036, 0.050, 0.064), smoothstep(0.0, 0.48, max(rd.y, 0.0)));
+        col = mix(col, fogCol, totalFog);
+
+        // 前景要塞航空警示燈
+        col += addBeacon(ro, rd, d, vec3(-190.0, 515.0, -358.0), 0.0);
+        col += addBeacon(ro, rd, d, vec3( 194.0, 537.0, -358.0), 1.8);
+        col += addBeacon(ro, rd, d, vec3(  18.0, 300.0, -220.0), 3.4);
+        col += addBeacon(ro, rd, d, vec3( -96.0, 327.0, -220.0), 4.6);
+        col += addBeacon(ro, rd, d, vec3(-596.0, 482.0, -266.0), 1.2);
+        col += addBeacon(ro, rd, d, vec3( 610.0, 494.0, -258.0), 2.7);
+        col += addBeacon(ro, rd, d, vec3(-920.0, 512.0, -225.0), 4.1);
+        col += addBeacon(ro, rd, d, vec3( 945.0, 522.0, -216.0), 5.3);
+
+        // 城林深處動態塔頂紅燈（鎖定視線前方 3×2 棟巨塔）
+        vec2 focusXZ = ro.xz + u_camDir.xz * 380.0;
+        float focusZ = min(focusXZ.y, CITY_ORIGIN_Z - 1.0) - CITY_ORIGIN_Z;
+        vec2 focusId = floor(vec2(focusXZ.x, focusZ) / CITY_GRID);
+        for (int ix = -1; ix <= 1; ix++) {
+            for (int iz = -1; iz <= 0; iz++) {
+                vec2 bid = focusId + vec2(float(ix), float(iz));
+                if (bid.y <= -0.5) {
+                    float br1 = hash(bid * 1.37);
+                    if (br1 > 0.56) {
+                        float br2 = hash(bid * 2.13 + vec2(4.7, 1.9));
+                        float br3 = hash(bid * 0.91 + vec2(7.3, 5.2));
+                        float br4 = hash(bid * 3.17 + vec2(11.1, 2.8));
+                        float bRow585 = hash(vec2(17.3, bid.y * 2.71));
+                        float bCellZ = (bid.y + 0.5) * CITY_GRID + CITY_ORIGIN_Z;
+                        float bCellX = (bid.x + 0.5) * CITY_GRID;
+                        float bhT = getCityHeight(br1, bCellZ, bRow585);
+                        float bCap = 28.0 + br2 * 44.0 + 22.0 + br4 * 38.0;
+                        float bAntTop = bhT + bCap + 65.0 + br4 * 70.0;
+                        float bOffX = (br3 - 0.5) * 16.0 + (br4 - 0.5) * 14.0;
+                        float bOffZ = (br4 - 0.5) * 16.0 + (br2 - 0.5) * 14.0;
+                        col += addBeacon(ro, rd, d, vec3(bCellX + bOffX, bAntTop + 2.0, bCellZ + bOffZ), br1 * 19.0);
+                    }
+                }
+            }
+        }
+
+        float rain = rainLayer(uv, 26.0, 13.0, 0.14) * 0.65 + rainLayer(uv + vec2(0.37, 0.19), 40.0, 19.0, 0.16) * 0.45;
+        col += vec3(0.30, 0.36, 0.40) * rain * 0.08;
+
+        col *= 1.10;
+        col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+        col = pow(max(col, 0.0), vec3(0.4545));
+
+        col *= 1.0 - dot(uv, uv) * 0.34;
+
+        gl_FragColor = vec4(col, 1.0);
+    }
+`;
+
+/* ==========================================================================
+   WebGL 初始化
+   ========================================================================== */
+function loadShader(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        console.error('Shader compile error:', gl.getShaderInfoLog(s));
+    }
+    return s;
+}
+const program = gl.createProgram();
+gl.attachShader(program, loadShader(gl.VERTEX_SHADER, vsSource));
+gl.attachShader(program, loadShader(gl.FRAGMENT_SHADER, fsSource));
+gl.linkProgram(program);
+
+const posLoc = gl.getAttribLocation(program, 'aVertexPosition');
+const uRes = gl.getUniformLocation(program, 'u_resolution');
+const uTime = gl.getUniformLocation(program, 'u_time');
+const uCamPos = gl.getUniformLocation(program, 'u_camPos');
+const uCamDir = gl.getUniformLocation(program, 'u_camDir');
+const uCamRight = gl.getUniformLocation(program, 'u_camRight');
+const uCamUp = gl.getUniformLocation(program, 'u_camUp');
+
+const buf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, 1, -1, -1, 1, 1, 1, -1]), gl.STATIC_DRAW);
+
+/* ==========================================================================
+   同步 JS 幾何碰撞（與 GLSL 100% 一致）
+   ========================================================================== */
+const CITY_GRID = 190.0;
+const CITY_ORIGIN_Z = -450.0;
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function fract(x) { return x - Math.floor(x); }
+function smoothstep(e0, e1, x) {
+    const t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+function hash2(px, py) { return fract(Math.sin(px * 127.1 + py * 311.7) * 43758.5453123); }
+
+function getGroundY(x, z) {
+    const slope = 1.0 - smoothstep(-320.0, 160.0, z);
+    const hills = Math.sin(x * 0.0085) * 2.1 + Math.cos(z * 0.0115) * 1.5 + Math.sin((x - z) * 0.0045) * 2.4;
+    const ridge = Math.abs(x) * 0.032 * smoothstep(220.0, 920.0, Math.abs(x));
+    const valley = smoothstep(70.0, 260.0, Math.abs(x));
+    return hills * (0.42 + 0.58 * valley) + slope * 8.0 + ridge;
+}
+function sdBoxJS(px, py, pz, cx, cy, cz, bx, by, bz) {
+    const qx = Math.abs(px - cx) - bx;
+    const qy = Math.abs(py - cy) - by;
+    const qz = Math.abs(pz - cz) - bz;
+    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0);
+}
+function sdCapsuleJS(px, py, pz, ax, ay, az, bx, by, bz, r) {
+    const pax = px - ax, pay = py - ay, paz = pz - az;
+    const bax = bx - ax, bay = by - ay, baz = bz - az;
+    const bb = Math.max(bax * bax + bay * bay + baz * baz, 0.0001);
+    const h = clamp((pax * bax + pay * bay + paz * baz) / bb, 0.0, 1.0);
+    return Math.hypot(pax - bax * h, pay - bay * h, paz - baz * h) - r;
+}
+
+function mapRearCityJS(x, y, z) {
+    const cz = Math.min(z, CITY_ORIGIN_Z - 0.01);
+    const zr = cz - CITY_ORIGIN_Z;
+    const idx = Math.floor(x / CITY_GRID);
+    const idz = Math.floor(zr / CITY_GRID);
+    const qx = x - (idx + 0.5) * CITY_GRID;
+    const qz = zr - (idz + 0.5) * CITY_GRID;
+
+    const r1 = hash2(idx * 1.37, idz * 1.37);
+    const r2 = hash2(idx * 2.13 + 4.7, idz * 2.13 + 1.9);
+    const r3 = hash2(idx * 0.91 + 7.3, idz * 0.91 + 5.2);
+    const r4 = hash2(idx * 3.17 + 11.1, idz * 3.17 + 2.8);
+
+    const rowHas316 = hash2(41.2, idz * 1.93);
+    const rowHas585 = hash2(17.3, idz * 2.71);
+    const colHas188 = hash2(idx * 3.13, 13.4);
+    const colHas438 = hash2(idx * 3.13, 29.7);
+
+    const cellZ = (idz + 0.5) * CITY_GRID + CITY_ORIGIN_Z;
+    const depthBoost = smoothstep(-540.0, -1850.0, cellZ) * 440.0;
+    let hT = 470.0 + Math.pow(Math.max(r1, 0.0001), 0.72) * 530.0 + depthBoost;
+    if (r1 > 0.78) hT += 240.0;
+    if (rowHas585 > 0.62) hT = Math.max(hT, 660.0);
+
+    const wx = 40.0 + r2 * 20.0;
+    const wz = 38.0 + r3 * 20.0;
+    const offX = (r3 - 0.5) * 16.0;
+    const offZ = (r4 - 0.5) * 16.0;
+    const qMx = qx - offX;
+    const qMz = qz - offZ;
+
+    let dCity = Math.min(
+        sdBoxJS(qx, y, qz, 0, 58, 0, Math.min(wx + 12, 74), 58, Math.min(wz + 12, 74)),
+        sdBoxJS(qMx, y, qMz, 0, hT * 0.5, 0, wx, hT * 0.5, wz),
+        sdBoxJS(Math.abs(qMx) - (wx - 3.0), y - hT * 0.46, Math.abs(qMz) - (wz - 3.0), 0, 0, 0, 7.0, hT * 0.46, 7.0)
+    );
+
+    const collarP = 115.0 + Math.floor(r2 * 3.0) * 20.0;
+    const cyMax = Math.max(Math.floor((hT - 55.0) / collarP), 1.0);
+    const cyC = clamp(Math.floor(y / collarP), 1.0, cyMax);
+    dCity = Math.min(dCity, sdBoxJS(qMx, y, qMz, 0, (cyC + 0.5) * collarP, 0, wx + 7.0, 5.8 + r3 * 2.5, wz + 7.0));
+
+    const sideX = (r3 > 0.5) ? 1.0 : -1.0;
+    const sideZ = (r2 > 0.5) ? 1.0 : -1.0;
+    const hW = hT * (0.48 + r4 * 0.34);
+    const wX2 = 20.0 + r1 * 15.0;
+    const wZ2 = 20.0 + r4 * 15.0;
+    const wingCX = sideX * Math.min(wx * 0.68, 79.0 - wX2);
+    const wingCZ = sideZ * Math.min(wz * 0.65, 79.0 - wZ2);
+    dCity = Math.min(dCity, sdBoxJS(qx, y, qz, wingCX, hW * 0.5, wingCZ, wX2, hW * 0.5, wZ2));
+
+    if (hT - hW > 110.0) {
+        dCity = Math.min(dCity, sdCapsuleJS(qx, y, qz, wingCX, hW - 14.0, wingCZ, offX, hW + 78.0, offZ, 4.2));
+    }
+
+    const cantY = 210.0 + r4 * Math.max(hT * 0.44, 60.0);
+    const cantHY = 20.0 + r3 * 16.0;
+    const cantCX = clamp(offX - sideX * (wx * 0.76), -60.0, 60.0);
+    const cantCZ = clamp(offZ + (r2 - 0.5) * 26.0, -56.0, 56.0);
+    dCity = Math.min(dCity, sdBoxJS(qx, y, qz, cantCX, cantY, cantCZ, 20.0 + r4 * 3.0, cantHY, 17.0 + r1 * 10.0));
+
+    const capH = 28.0 + r2 * 44.0;
+    const capH2 = 22.0 + r4 * 38.0;
+    dCity = Math.min(dCity,
+        sdBoxJS(qMx, y, qMz, (r3 - 0.5) * 10.0, hT + capH * 0.5 - 2.0, (r1 - 0.5) * 10.0, wx * 0.70, capH * 0.5 + 2.0, wz * 0.70),
+        sdBoxJS(qMx, y, qMz, (r4 - 0.5) * 18.0, hT + capH + capH2 * 0.5 - 2.0, (r2 - 0.5) * 18.0, wx * 0.36, capH2 * 0.5 + 2.0, wz * 0.36)
+    );
+    if (r1 > 0.56) {
+        const antX = offX + (r4 - 0.5) * 14.0;
+        const antZ = offZ + (r2 - 0.5) * 14.0;
+        const antTop = hT + capH + capH2 + 65.0 + r4 * 70.0;
+        dCity = Math.min(dCity, sdCapsuleJS(qx, y, qz, antX, hT + capH + capH2 - 4.0, antZ, antX, antTop, antZ, 1.8));
+    }
+
+    dCity = Math.min(dCity, sdBoxJS(qx, y, qz, 0, 82.0, 0, CITY_GRID * 0.5 + 2.0, 7.5, 13.0));
+    if (colHas188 > 0.25) {
+        dCity = Math.min(dCity, (idz <= -2)
+            ? sdBoxJS(qx, y, qz, 0, 188.0, 0, 12.5, 8.5, CITY_GRID * 0.5 + 2.0)
+            : sdBoxJS(qx, y, qz, 0, 188.0, -CITY_GRID * 0.25, 12.5, 8.5, CITY_GRID * 0.25 + 2.0));
+    }
+    if (rowHas316 > 0.30) {
+        dCity = Math.min(dCity, sdBoxJS(qx, y, qz, 0, 316.0, 0, CITY_GRID * 0.5 + 2.0, 9.5, 11.5));
+    }
+    if (colHas438 > 0.42) {
+        dCity = Math.min(dCity, (idz <= -2)
+            ? sdBoxJS(qx, y, qz, 0, 438.0, 0, 10.5, 10.5, CITY_GRID * 0.5 + 2.0)
+            : sdBoxJS(qx, y, qz, 0, 438.0, -CITY_GRID * 0.25, 10.5, 10.5, CITY_GRID * 0.25 + 2.0));
+    }
+    if (rowHas585 > 0.62) {
+        dCity = Math.min(dCity, sdBoxJS(qx, y, qz, 0, 585.0, 0, CITY_GRID * 0.5 + 2.0, 12.5, 14.0));
+    }
+
+    return Math.max(dCity, z - CITY_ORIGIN_Z);
+}
+
+function mapWorldJS(x, y, z) {
+    let d = Math.min(
+        sdBoxJS(x, y, z, -166, 198, -340, 72, 198, 72),
+        sdBoxJS(x, y, z, -178, 422, -354, 46, 28, 46),
+        sdBoxJS(x, y, z, -112, 128, -268, 26, 128, 42),
+        sdBoxJS(x, y, z,  166, 206, -340, 72, 206, 72),
+        sdBoxJS(x, y, z,  182, 440, -354, 44, 30, 46),
+        sdBoxJS(x, y, z,  112, 138, -268, 26, 138, 42)
+    );
+    let dW = sdBoxJS(x, y, z, 0, 195, -408, 310, 195, 36);
+    const dOc = (Math.hypot(x / 72.0, (y - 138.0) / 108.0) - 1.0) * 72.0;
+    d = Math.min(d, Math.max(dW, -dOc));
+
+    d = Math.min(d,
+        sdBoxJS(x, y, z, 0,  68, -278, 106, 5.5, 16),
+        sdBoxJS(x, y, z, 0, 128, -320, 116, 5.0, 13),
+        sdBoxJS(x, y, z, 0, 198, -292, 114, 5.5, 14),
+        sdBoxJS(x, y, z, 0, 268, -310, 134, 8.0, 24),
+        sdBoxJS(x, y, z, 0, 336, -342, 146, 10.0, 26),
+        sdBoxJS(x, y, z, -46, 128, -338, 7, 4.2, 72),
+        sdBoxJS(x, y, z,  46, 198, -338, 7, 4.2, 72),
+        sdBoxJS(x, y, z,  -4,  68, -348, 8.5, 4.5, 86),
+        sdCapsuleJS(x, y, z, -88,  92, -262,  88, 128, -314, 3.4),
+        sdCapsuleJS(x, y, z,  88,  92, -262, -88, 196, -288, 3.4),
+        sdCapsuleJS(x, y, z, -88, 184, -308,  88, 264, -308, 3.2),
+        sdCapsuleJS(x, y, z,  88, 184, -308, -88, 264, -308, 3.2)
+    );
+
+    if (x < -160) {
+        d = Math.min(d,
+            sdBoxJS(x, y, z, -354, 138, -294, 118, 138, 62),
+            sdBoxJS(x, y, z, -382, 212, -330,  64, 212, 56),
+            sdBoxJS(x, y, z, -352, 208, -222,  88, 9.5, 36),
+            sdBoxJS(x, y, z, -570, 162, -238, 118, 162, 66),
+            sdBoxJS(x, y, z, -596, 240, -266,  68, 240, 62),
+            sdBoxJS(x, y, z, -890, 152, -200, 218, 152, 76),
+            sdBoxJS(x, y, z, -920, 255, -225,  82, 255, 68),
+            sdBoxJS(x, y, z, -1380, 128, -170, 310, 128, 76),
+            sdBoxJS(x, y, z, -1420, 210, -195,  92, 210, 64),
+            sdBoxJS(x, y, z, -268, 118, -252,  48, 5.0, 11),
+            sdBoxJS(x, y, z, -472, 186, -216,  54, 5.5, 12),
+            sdBoxJS(x, y, z, -684, 154, -182,  52, 5.5, 12)
+        );
+    }
+    if (x > 160) {
+        d = Math.min(d,
+            sdBoxJS(x, y, z, 358, 128, -290, 122, 128, 62),
+            sdBoxJS(x, y, z, 392, 224, -326,  68, 224, 58),
+            sdBoxJS(x, y, z, 372, 186, -218,  94, 10.0, 38),
+            sdBoxJS(x, y, z, 584, 170, -230, 124, 170, 68),
+            sdBoxJS(x, y, z, 610, 246, -258,  70, 246, 62),
+            sdBoxJS(x, y, z, 908, 145, -190, 222, 145, 76),
+            sdBoxJS(x, y, z, 945, 260, -216,  82, 260, 68),
+            sdBoxJS(x, y, z, 1400, 118, -162, 310, 118, 76),
+            sdBoxJS(x, y, z, 1460, 198, -188,  96, 198, 64),
+            sdBoxJS(x, y, z, 268, 112, -248,  48, 5.0, 11),
+            sdBoxJS(x, y, z, 478, 206, -208,  54, 5.5, 12),
+            sdBoxJS(x, y, z, 698, 162, -172,  52, 5.5, 12)
+        );
+    }
+    d = Math.min(d,
+        sdBoxJS(x, y, z, -860, 18, -148, 720, 22, 22),
+        sdBoxJS(x, y, z,  880, 18, -140, 720, 22, 22),
+        mapRearCityJS(x, y, z)
+    );
+    return d;
+}
+
+function normalJS(x, y, z) {
+    const e = 0.28;
+    const dx = mapWorldJS(x + e, y, z) - mapWorldJS(x - e, y, z);
+    const dy = mapWorldJS(x, y + e, z) - mapWorldJS(x, y - e, z);
+    const dz = mapWorldJS(x, y, z + e) - mapWorldJS(x, y, z - e);
+    const l = Math.max(Math.hypot(dx, dy, dz), 0.0001);
+    return [dx / l, dy / l, dz / l];
+}
+
+/* ==========================================================================
+   機位預設、玩家狀態、飛行模式與操作控制
+   ========================================================================== */
+const VIEWPOINTS = [
+    { name: '曠野全景', x: 0, y: null,  z: 290,  yaw: 0.00, pitch: 0.21, fly: false },
+    { name: '峽谷橋底', x: 0, y: null,  z: -65,  yaw: 0.00, pitch: 0.42, fly: false },
+    { name: '交錯天橋', x: 0, y: 136.6, z: -320, yaw: 0.12, pitch: 0.10, fly: false },
+    { name: '天穹巨孔', x: 0, y: 76.1,  z: -352, yaw: 0.00, pitch: 0.20, fly: false },
+    { name: '深淵城林', x: 0, y: 260.0, z: -640, yaw: 0.22, pitch: 0.30, fly: true },
+    { name: '高空俯瞰', x: 0, y: 820.0, z: -20,  yaw: 0.00, pitch: -0.14, fly: true }
+];
+let vpIndex = 0;
+
+const PLAYER_EYE = 3.6;
+const PLAYER_RADIUS = 2.6;
+
+let player = {
+    x: 0, y: getGroundY(0, 290) + PLAYER_EYE, z: 290,
+    yaw: 0.0, pitch: 0.21,
+    vx: 0, vy: 0, vz: 0,
+    isGrounded: true, isClimbing: false, isFlying: false,
+    walkSpeed: 46.0, flySpeed: 155.0
+};
+
+let keys = {};
+let isRunning = false;
+let mobileBoost = false;
+
+const btnFly = document.getElementById('btn-fly');
+function setFlight(state) {
+    player.isFlying = state;
+    player.vx = 0; player.vy = 0; player.vz = 0;
+    player.isClimbing = false;
+    document.body.classList.toggle('flying', state);
+    btnFly.textContent = state ? '飛行: 開' : '飛行: 關';
+    btnFly.classList.toggle('active', state);
+    if (!state) {
+        mobileBoost = false;
+        document.getElementById('btn-boost').classList.remove('pressed');
+    }
+}
+
+function warpTo(idx) {
+    vpIndex = (idx + VIEWPOINTS.length) % VIEWPOINTS.length;
+    const vp = VIEWPOINTS[vpIndex];
+    player.x = vp.x;
+    player.z = vp.z;
+    player.y = (vp.y !== null) ? vp.y : getGroundY(vp.x, vp.z) + PLAYER_EYE;
+    player.yaw = vp.yaw;
+    player.pitch = vp.pitch;
+    player.vx = 0; player.vy = 0; player.vz = 0;
+    if (vp.fly) setFlight(true);
+    document.getElementById('btn-warp').textContent = `機位: ${vp.name}`;
+}
+
+btnFly.addEventListener('click', () => setFlight(!player.isFlying));
+document.getElementById('btn-warp').addEventListener('click', () => warpTo(vpIndex + 1));
+
+window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (isRunning) {
+        if (e.code === 'KeyF') setFlight(!player.isFlying);
+        if (e.code === 'KeyV') warpTo(vpIndex + 1);
+    }
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+canvas.addEventListener('click', () => {
+    if (isRunning && canvas.requestPointerLock && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        try { canvas.requestPointerLock(); } catch (err) {}
+    }
+});
+document.addEventListener('mousemove', e => {
+    if (document.pointerLockElement === canvas) {
+        player.yaw += e.movementX * 0.0022;
+        player.pitch = clamp(player.pitch - e.movementY * 0.0022, -Math.PI * 0.48, Math.PI * 0.48);
+    }
+});
+
+const zoneMove = document.getElementById('zone-move');
+const zoneLook = document.getElementById('zone-look');
+const joyMove = document.getElementById('joy-move');
+const knobMove = document.getElementById('knob-move');
+
+let moveId = null, lookId = null, moveSX = 0, moveSY = 0, lookLX = 0, lookLY = 0;
+let joyX = 0, joyY = 0;
+
+zoneMove.addEventListener('touchstart', e => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    moveId = t.identifier; moveSX = t.clientX; moveSY = t.clientY;
+    joyMove.style.display = 'block';
+    joyMove.style.left = moveSX + 'px'; joyMove.style.top = moveSY + 'px';
+}, { passive: false });
+zoneMove.addEventListener('touchmove', e => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+        if (t.identifier === moveId) {
+            let dx = t.clientX - moveSX, dy = t.clientY - moveSY;
+            const d = Math.hypot(dx, dy), maxR = 40;
+            if (d > maxR) { dx = dx / d * maxR; dy = dy / d * maxR; }
+            knobMove.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+            joyX = dx / maxR;
+            joyY = dy / maxR;
+            keys['KeyW'] = dy < -10; keys['KeyS'] = dy > 10;
+            keys['KeyA'] = dx < -10; keys['KeyD'] = dx > 10;
+        }
+    }
+}, { passive: false });
+const endMove = e => {
+    for (const t of e.changedTouches) {
+        if (t.identifier === moveId) {
+            moveId = null; joyMove.style.display = 'none';
+            knobMove.style.transform = 'translate(-50%, -50%)';
+            joyX = 0; joyY = 0;
+            keys['KeyW'] = keys['KeyS'] = keys['KeyA'] = keys['KeyD'] = false;
+        }
+    }
+};
+zoneMove.addEventListener('touchend', endMove);
+zoneMove.addEventListener('touchcancel', endMove);
+
+zoneLook.addEventListener('touchstart', e => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    lookId = t.identifier; lookLX = t.clientX; lookLY = t.clientY;
+}, { passive: false });
+zoneLook.addEventListener('touchmove', e => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+        if (t.identifier === lookId) {
+            player.yaw += (t.clientX - lookLX) * 0.0045;
+            player.pitch = clamp(player.pitch - (t.clientY - lookLY) * 0.0045, -Math.PI * 0.48, Math.PI * 0.48);
+            lookLX = t.clientX; lookLY = t.clientY;
+        }
+    }
+}, { passive: false });
+const endLook = e => { for (const t of e.changedTouches) { if (t.identifier === lookId) lookId = null; } };
+zoneLook.addEventListener('touchend', endLook);
+zoneLook.addEventListener('touchcancel', endLook);
+
+function bindHold(id, code) {
+    const el = document.getElementById(id);
+    const down = e => { e.preventDefault(); keys[code] = true; el.classList.add('pressed'); };
+    const up = e => { e.preventDefault(); keys[code] = false; el.classList.remove('pressed'); };
+    el.addEventListener('touchstart', down, { passive: false });
+    el.addEventListener('touchend', up, { passive: false });
+    el.addEventListener('touchcancel', up, { passive: false });
+    el.addEventListener('mousedown', down);
+    el.addEventListener('mouseup', up);
+    el.addEventListener('mouseleave', up);
+}
+bindHold('btn-jump', 'Space');
+bindHold('btn-up', 'FlyUp');
+bindHold('btn-down', 'FlyDown');
+
+const btnBoost = document.getElementById('btn-boost');
+btnBoost.addEventListener('touchstart', e => {
+    e.preventDefault();
+    mobileBoost = !mobileBoost;
+    btnBoost.classList.toggle('pressed', mobileBoost);
+}, { passive: false });
+btnBoost.addEventListener('click', () => {
+    if (window.matchMedia('(hover: hover)').matches) {
+        mobileBoost = !mobileBoost;
+        btnBoost.classList.toggle('pressed', mobileBoost);
+    }
+});
+
+const uiLayer = document.getElementById('ui-layer');
+const photoRestore = document.getElementById('photo-restore');
+document.getElementById('btn-photo').addEventListener('click', () => {
+    uiLayer.classList.add('hidden');
+    photoRestore.style.display = 'inline-block';
+});
+photoRestore.addEventListener('click', () => {
+    uiLayer.classList.remove('hidden');
+    photoRestore.style.display = 'none';
+});
+
+/* ==========================================================================
+   Web Audio API
+   ========================================================================== */
+let audioCtx = null, windFilter = null, masterGain = null, isMuted = false;
+
+function initAudio() {
+    if (audioCtx) return;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.85;
+    masterGain.connect(audioCtx.destination);
+
+    const bufSize = 2 * audioCtx.sampleRate;
+    const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+    const out = noiseBuf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < bufSize; i++) {
+        const w = Math.random() * 2 - 1;
+        out[i] = (last + 0.03 * w) / 1.03;
+        last = out[i];
+        out[i] *= 3.0;
+    }
+    const windSrc = audioCtx.createBufferSource();
+    windSrc.buffer = noiseBuf; windSrc.loop = true;
+
+    windFilter = audioCtx.createBiquadFilter();
+    windFilter.type = 'bandpass';
+    windFilter.frequency.value = 185;
+    windFilter.Q.value = 0.8;
+
+    const windGain = audioCtx.createGain();
+    windGain.gain.value = 0.34;
+    windSrc.connect(windFilter);
+    windFilter.connect(windGain);
+    windGain.connect(masterGain);
+
+    const rainBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+    const rOut = rainBuf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) rOut[i] = (Math.random() * 2 - 1) * 0.25;
+    const rainSrc = audioCtx.createBufferSource();
+    rainSrc.buffer = rainBuf; rainSrc.loop = true;
+    const rainFilter = audioCtx.createBiquadFilter();
+    rainFilter.type = 'highpass';
+    rainFilter.frequency.value = 1900;
+    const rainGain = audioCtx.createGain();
+    rainGain.gain.value = 0.13;
+    rainSrc.connect(rainFilter);
+    rainFilter.connect(rainGain);
+    rainGain.connect(masterGain);
+
+    const sub = audioCtx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.value = 34;
+    const subGain = audioCtx.createGain();
+    subGain.gain.value = 0.18;
+    sub.connect(subGain);
+    subGain.connect(masterGain);
+
+    windSrc.start();
+    rainSrc.start();
+    sub.start();
+}
+
+document.getElementById('btn-mute').addEventListener('click', () => {
+    isMuted = !isMuted;
+    if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(isMuted ? 0 : 0.85, audioCtx.currentTime, 0.2);
+    document.getElementById('btn-mute').textContent = isMuted ? '音效: 關' : '音效: 開';
+});
+
+/* ==========================================================================
+   物理引擎
+   ========================================================================== */
+function updatePhysics(dt) {
+    const cp = Math.cos(player.pitch), sp = Math.sin(player.pitch);
+    const cy = Math.cos(player.yaw), sy = Math.sin(player.yaw);
+
+    const viewX = cp * sy, viewY = sp, viewZ = -cp * cy;
+    const fX = sy, fZ = -cy;
+    const rX = cy, rZ = sy;
+
+    const boosting = !!(keys['ShiftLeft'] || keys['ShiftRight'] || mobileBoost);
+
+    if (player.isFlying) {
+        let tx = 0, ty = 0, tz = 0;
+        const inForward = (moveId !== null) ? -joyY : ((keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0));
+        const inStrafe  = (moveId !== null) ?  joyX : ((keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0));
+
+        tx += viewX * inForward + rX * inStrafe;
+        ty += viewY * inForward;
+        tz += viewZ * inForward + rZ * inStrafe;
+
+        if (keys['Space'] || keys['KeyE'] || keys['FlyUp']) ty += 1.0;
+        if (keys['KeyC'] || keys['KeyQ'] || keys['ControlLeft'] || keys['FlyDown']) ty -= 1.0;
+
+        const tLen = Math.hypot(tx, ty, tz);
+        const targetSpd = player.flySpeed * (boosting ? 2.5 : 1.0);
+        if (tLen > 0.001) {
+            tx = (tx / tLen) * targetSpd;
+            ty = (ty / tLen) * targetSpd;
+            tz = (tz / tLen) * targetSpd;
+        }
+        const damp = 1.0 - Math.exp(-7.5 * dt);
+        player.vx += (tx - player.vx) * damp;
+        player.vy += (ty - player.vy) * damp;
+        player.vz += (tz - player.vz) * damp;
+
+        player.x = clamp(player.x + player.vx * dt, -2600, 2600);
+        player.y = clamp(player.y + player.vy * dt, getGroundY(player.x, player.z) + PLAYER_EYE, 1900);
+        player.z = clamp(player.z + player.vz * dt, -3200, 650);
+
+        const dWall = mapWorldJS(player.x, player.y, player.z);
+        if (dWall < PLAYER_RADIUS + 0.4) {
+            const [nx, ny, nz] = normalJS(player.x, player.y, player.z);
+            const push = (PLAYER_RADIUS + 0.4) - dWall;
+            player.x += nx * push;
+            player.y += ny * push;
+            player.z += nz * push;
+        }
+    } else {
+        let mx = 0, mz = 0;
+        if (keys['KeyW']) { mx += fX; mz += fZ; }
+        if (keys['KeyS']) { mx -= fX; mz -= fZ; }
+        if (keys['KeyD']) { mx += rX; mz += rZ; }
+        if (keys['KeyA']) { mx -= rX; mz -= rZ; }
+        const mLen = Math.hypot(mx, mz);
+        if (mLen > 0) { mx /= mLen; mz /= mLen; }
+
+        const spd = player.walkSpeed * (boosting ? 1.85 : 1.0);
+        player.x = clamp(player.x + mx * spd * dt, -2600, 2600);
+        player.z = clamp(player.z + mz * spd * dt, -3200, 650);
+
+        player.isClimbing = false;
+        player.isGrounded = false;
+        const bodyY = player.y - PLAYER_EYE * 0.45;
+        const dArch = mapWorldJS(player.x, bodyY, player.z);
+        const dFeet = mapWorldJS(player.x, player.y - PLAYER_EYE + 0.6, player.z);
+
+        if (dArch < PLAYER_RADIUS + 0.8 || dFeet < 1.0) {
+            const [nx, ny, nz] = normalJS(player.x, bodyY, player.z);
+            if (dArch < PLAYER_RADIUS) {
+                const push = PLAYER_RADIUS - dArch;
+                player.x += nx * push;
+                player.y += ny * push;
+                player.z += nz * push;
+            }
+            if (ny > 0.62) {
+                player.isGrounded = true;
+                if (player.vy < 0) player.vy = 0;
+            } else if (ny < -0.62) {
+                if (player.vy > 0) player.vy = 0;
+            } else {
+                player.isClimbing = true;
+            }
+        }
+
+        if (player.isClimbing) {
+            if (keys['KeyW'] || keys['Space']) player.vy = 56.0;
+            else if (keys['KeyS']) player.vy = -46.0;
+            else player.vy = 0.0;
+            player.y += player.vy * dt;
+        } else {
+            const floorY = getGroundY(player.x, player.z) + PLAYER_EYE;
+            if (player.isGrounded) {
+                if (keys['Space']) { player.vy = 34.0; player.isGrounded = false; }
+            } else {
+                player.vy -= 76.0 * dt;
+            }
+            player.y += player.vy * dt;
+            if (player.y <= floorY) {
+                player.y = floorY;
+                player.vy = 0;
+                player.isGrounded = true;
+                if (keys['Space']) { player.vy = 34.0; player.isGrounded = false; }
+            }
+        }
+
+        const finalD = mapWorldJS(player.x, player.y - PLAYER_EYE * 0.45, player.z);
+        if (finalD < PLAYER_RADIUS) {
+            const [nx, ny, nz] = normalJS(player.x, player.y - PLAYER_EYE * 0.45, player.z);
+            player.x += nx * (PLAYER_RADIUS - finalD);
+            player.y += ny * (PLAYER_RADIUS - finalD);
+            player.z += nz * (PLAYER_RADIUS - finalD);
+        }
+    }
+
+    if (windFilter && audioCtx && !isMuted) {
+        const altNorm = clamp(player.y / 900.0, 0, 1);
+        const speedBoost = player.isFlying ? clamp(Math.hypot(player.vx, player.vy, player.vz) / 380.0, 0, 1) * 340 : 0;
+        windFilter.frequency.setTargetAtTime(170 + altNorm * 560 + speedBoost, audioCtx.currentTime, 0.2);
+    }
+
+    const groundNow = getGroundY(player.x, player.z);
+    const alt = Math.max(0, Math.round(player.y - PLAYER_EYE - Math.min(groundNow, 0)));
+    document.getElementById('ui-coords').textContent = `ALT: ${alt}m · ${VIEWPOINTS[vpIndex].name}`;
+    const st = document.getElementById('ui-status');
+    if (player.isFlying) {
+        st.textContent = boosting ? '[ 飛行加速中 ]' : '[ 自由飛行模式 ]';
+        st.style.color = '#86d8e8';
+    } else if (player.isClimbing) {
+        st.textContent = '[ 攀爬巨構 · W / Space 向上 ]';
+        st.style.color = '#e0a55e';
+    } else if (alt > 700) {
+        st.textContent = '[ 超高空層 ]';
+        st.style.color = '#a8c6d4';
+    } else if (alt > 260) {
+        st.textContent = '[ 巨構峽谷中層 ]';
+        st.style.color = '#b8c8cc';
+    } else if (alt > 50) {
+        st.textContent = '[ 交錯天橋層 ]';
+        st.style.color = '#c4cfd1';
+    } else {
+        st.textContent = '[ 廢土步行 ]';
+        st.style.color = '#d8b578';
+    }
+}
+
+/* ==========================================================================
+   視口縮放與渲染循環
+   ========================================================================== */
+function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    canvas.width = Math.floor(window.innerWidth * dpr);
+    canvas.height = Math.floor(window.innerHeight * dpr);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+}
+window.addEventListener('resize', resize);
+resize();
+
+let lastTime = 0;
+function render(ms) {
+    const now = ms * 0.001;
+    const dt = Math.min(Math.max(now - lastTime, 0.001), 0.05);
+    lastTime = now;
+
+    if (isRunning) updatePhysics(dt);
+
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(posLoc);
+
+    gl.uniform2f(uRes, canvas.width, canvas.height);
+    gl.uniform1f(uTime, now);
+    gl.uniform3f(uCamPos, player.x, player.y, player.z);
+
+    const cp = Math.cos(player.pitch), sp = Math.sin(player.pitch);
+    const cy = Math.cos(player.yaw), sy = Math.sin(player.yaw);
+    const dx = cp * sy, dy = sp, dz = -cp * cy;
+    const rx = cy, ry = 0, rz = sy;
+    const ux = ry * dz - rz * dy;
+    const uy = rz * dx - rx * dz;
+    const uz = rx * dy - ry * dx;
+
+    gl.uniform3f(uCamDir, dx, dy, dz);
+    gl.uniform3f(uCamRight, rx, ry, rz);
+    gl.uniform3f(uCamUp, ux, uy, uz);
+
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    requestAnimationFrame(render);
+}
+
+document.getElementById('btn-start').addEventListener('click', () => {
+    document.getElementById('start-screen').style.display = 'none';
+    isRunning = true;
+    initAudio();
+    if (canvas.requestPointerLock && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        try { canvas.requestPointerLock(); } catch (err) {}
+    }
+});
+
+requestAnimationFrame(render);
+</script>
+</body>
+</html>
